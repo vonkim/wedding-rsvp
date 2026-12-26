@@ -3,12 +3,13 @@ service cloud.firestore {
   match /databases/{database}/documents {
     match /rsvps/{id} {
       // 하객: 청첩장에서 응답 작성/수정만 가능 (내용 형식 검증)
-      allow create, update: if request.resource.data.keys().hasOnly(['name', 'phone', 'attending', 'side', 'createdAt', 'updatedAt'])
+      allow create, update: if request.resource.data.keys().hasOnly(['name', 'phone', 'attending', 'side', 'companions', 'createdAt', 'updatedAt'])
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 30
         && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
         && request.resource.data.attending is bool
-        && request.resource.data.side is string && request.resource.data.side.size() <= 10;
+        && request.resource.data.side is string && request.resource.data.side.size() <= 10
+        && (!('companions' in request.resource.data) || (request.resource.data.companions is int && request.resource.data.companions >= 0 && request.resource.data.companions <= 20));
 
       // 신랑·신부: 아래 목록의 구글 계정으로 로그인한 경우에만 조회/삭제 가능
       allow read, delete: if request.auth != null
