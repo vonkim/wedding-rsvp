@@ -95,7 +95,7 @@
   <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.4/firebase-app.js';
     import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.4/firebase-auth.js';
-    import { getFirestore, collection, query, orderBy, onSnapshot, doc, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.12.4/firebase-firestore.js';
+    import { getFirestore, collection, onSnapshot, doc, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.12.4/firebase-firestore.js';
 
     const $ = s => document.querySelector(s);
     const cfg = window.FIREBASE_CONFIG;
@@ -130,9 +130,9 @@
         if (!user) { $('#gate').classList.remove('hidden'); $('#app').classList.add('hidden'); $('#user-box').classList.add('hidden'); return; }
         $('#gate').classList.add('hidden'); $('#app').classList.remove('hidden'); $('#user-box').classList.remove('hidden');
         appErr.classList.add('hidden');
-        const qy = query(collection(db, 'rsvps'), orderBy('createdAt', 'desc'));
-        unsub = onSnapshot(qy, snap => {
-          all = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const when = r => { const t = r.createdAt || r.updatedAt; return t && t.toMillis ? t.toMillis() : Date.now(); };
+        unsub = onSnapshot(collection(db, 'rsvps'), snap => {
+          all = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => when(b) - when(a));
           $('#live').classList.remove('hidden'); appErr.classList.add('hidden');
           render();
         }, err => {
@@ -156,7 +156,7 @@
           + '<td class="phone">' + (r.phone ? '<a href="tel:' + esc(String(r.phone).replace(/\D/g, '')) + '">' + esc(r.phone) + '</a>' : '<span style="color:#bbb">-</span>') + '</td>'
           + '<td>' + (r.side ? '<span class="tag side">' + esc(r.side) + '</span>' : '<span style="color:#bbb">-</span>') + '</td>'
           + '<td>' + (r.attending ? '<span class="tag yes">참석</span>' : '<span class="tag no">불참석</span>') + '</td>'
-          + '<td class="time hide-m">' + fmt(r.createdAt) + '</td>'
+          + '<td class="time hide-m">' + fmt(r.createdAt || r.updatedAt) + '</td>'
           + '<td class="act"><button type="button" data-del="' + esc(r.id) + '" title="삭제" aria-label="삭제">&times;</button></td>'
           + '</tr>').join('');
         $('#empty').classList.toggle('hidden', rows.length > 0);
@@ -171,7 +171,7 @@
       });
       $('#csv').addEventListener('click', () => {
         const head = ['이름', '연락처', '구분', '참석', '응답시각'];
-        const lines = [head.join(',')].concat(all.map(r => [r.name, r.phone, r.side, r.attending ? '참석' : '불참석', r.createdAt && r.createdAt.toDate ? r.createdAt.toDate().toLocaleString('ko-KR') : '']
+        const lines = [head.join(',')].concat(all.map(r => [r.name, r.phone, r.side, r.attending ? '참석' : '불참석', (r.createdAt || r.updatedAt) && (r.createdAt || r.updatedAt).toDate ? (r.createdAt || r.updatedAt).toDate().toLocaleString('ko-KR') : '']
           .map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')));
         const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
         const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'rsvp-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click(); URL.revokeObjectURL(a.href);
